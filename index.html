@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -400,25 +401,72 @@ function showListings() {
 }
 
 function showAppraisal() {
-  addCard(`<div class="card-header">📊 Free Property Appraisal</div>
-    <div class="card-body">
-      Thinking of selling? Our team will give you an honest, no-obligation appraisal of what your property is worth in today's market.<br><br>
-      <b>It's completely free</b> — and our average sale price sets the market standard across the Fraser Coast 🏡
-    </div>
-    <a class="card-btn" href="https://primeagents.com.au/sell-with-us/" target="_blank">Request Appraisal →</a>
-    <a class="card-btn outline" href="tel:0741941754">📞 Call 07 4194 1754</a>`);
+  addMsg('ai', "I'd love to help you get a free appraisal! 📊\n\nJust need a couple of quick details so our team can get back to you.\n\nWhat's your name?");
+  leadData = { type: 'Property Appraisal' };
+  leadStep = 'name';
 }
 
 function showInspection() {
-  addCard(`<div class="card-header">📅 Book an Inspection</div>
-    <div class="card-body">
-      See a property you love? Our team can arrange a private inspection at a time that suits you.<br><br>
-      📞 <b>07 4194 1754</b><br>
-      ✉️ office@primeagents.com.au<br><br>
-      Or check our upcoming open homes online 👇
-    </div>
-    <a class="card-btn" href="https://primeagents.com.au/open-homes/" target="_blank">View Open Homes →</a>
-    <a class="card-btn outline" href="tel:0741941754">📞 Call to Book</a>`);
+  addMsg('ai', "Happy to help you book an inspection! 📅\n\nLet me grab a few details so our team can reach out.\n\nWhat's your name?");
+  leadData = { type: 'Inspection Request' };
+  leadStep = 'name';
+}
+
+// Lead capture state
+let leadStep = null;
+let leadData = {};
+
+async function sendLead() {
+  try {
+    await fetch('https://formspree.io/f/myklbrqr', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source: 'Rex — Prime Agents Chatbot',
+        type: leadData.type,
+        name: leadData.name,
+        phone: leadData.phone,
+        suburb: leadData.suburb,
+        message: leadData.message || 'No additional details'
+      })
+    });
+    addMsg('ai', `All done ${leadData.name}! 🏡\n\nOne of our agents will be in touch with you shortly.\n\nIn the meantime, feel free to browse our current listings or call us on 07 4194 1754.`);
+  } catch(err) {
+    addMsg('ai', "Thanks! Our team will be in touch shortly. You can also reach us on 07 4194 1754 🏡");
+  }
+  leadStep = null;
+  leadData = {};
+}
+
+function handleLeadFlow(text) {
+  if (leadStep === 'name') {
+    leadData.name = text;
+    addMsg('ai', `Thanks ${text}! 😊\n\nWhat's the best phone number to reach you?`);
+    leadStep = 'phone';
+    return true;
+  }
+  if (leadStep === 'phone') {
+    leadData.phone = text;
+    addMsg('ai', "Perfect! 📞\n\nAnd which suburb is the property in?");
+    leadStep = 'suburb';
+    return true;
+  }
+  if (leadStep === 'suburb') {
+    leadData.suburb = text;
+    if (leadData.type === 'Property Appraisal') {
+      addMsg('ai', "Almost done! Any other details you'd like our team to know? (Or just say 'none')");
+      leadStep = 'message';
+    } else {
+      sendLead();
+    }
+    return true;
+  }
+  if (leadStep === 'message') {
+    leadData.message = text === 'none' ? '' : text;
+    sendLead();
+    return true;
+  }
+  return false;
 }
 
 function showDevelopments() {
@@ -487,9 +535,12 @@ async function send() {
   addMsg('user', text);
   history.push({ role: 'user', content: text });
 
+  // Handle lead capture flow first
+  if (leadStep && handleLeadFlow(text)) return;
+
   if (t.includes('listing') || t.includes('propert') || t.includes('house') || t.includes('home')) { showListings(); history.push({ role: 'assistant', content: "Here are our listings!" }); return; }
-  if (t.includes('sell') || t.includes('apprais') || t.includes('worth')) { showAppraisal(); history.push({ role: 'assistant', content: "Here's our appraisal info!" }); return; }
-  if (t.includes('inspect') || t.includes('view') || t.includes('book')) { showInspection(); history.push({ role: 'assistant', content: "Let's book an inspection!" }); return; }
+  if (t.includes('sell') || t.includes('apprais') || t.includes('worth')) { showAppraisal(); history.push({ role: 'assistant', content: "Capturing appraisal lead!" }); return; }
+  if (t.includes('inspect') || t.includes('view') || t.includes('book')) { showInspection(); history.push({ role: 'assistant', content: "Capturing inspection lead!" }); return; }
   if (t.includes('develop') || t.includes('land') || t.includes('parkview') || t.includes('baylink')) { showDevelopments(); history.push({ role: 'assistant', content: "Here are our developments!" }); return; }
   if (t.includes('agent') || t.includes('human') || t.includes('speak')) { showHuman(); history.push({ role: 'assistant', content: "Here's how to reach our team!" }); return; }
 
