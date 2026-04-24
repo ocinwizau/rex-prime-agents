@@ -400,23 +400,41 @@ function showListings() {
     <a class="card-btn outline" href="https://primeagents.com.au/open-homes/" target="_blank">📅 Open Homes</a>`);
 }
 
-function showAppraisal() {
-  addMsg('ai', "I'd love to help you get a free appraisal! 📊\n\nJust need a couple of quick details so our team can get back to you.\n\nWhat's your name?");
-  leadData = { type: 'Property Appraisal' };
-  leadStep = 'name';
+function showLeadForm(type) {
+  leadData = { type: type };
+  leadStep = 'form';
+  const label = type === 'Property Appraisal' ? 'free appraisal 📊' : 'inspection booking 📅';
+  addCard(`<div class="card-header">${type === 'Property Appraisal' ? '📊' : '📅'} ${type}</div>
+    <div class="card-body">
+      To arrange your ${label}, please fill in your details and one of our agents will be in touch shortly 🏡
+    </div>
+    <div style="padding:0 14px 14px">
+      <input id="lead-name" placeholder="Full Name *" style="width:100%;padding:9px 12px;border:1px solid #E5E0D8;border-radius:6px;font-size:13px;font-family:'Jost',sans-serif;margin-bottom:8px;outline:none;box-sizing:border-box;">
+      <input id="lead-phone" placeholder="Phone Number *" style="width:100%;padding:9px 12px;border:1px solid #E5E0D8;border-radius:6px;font-size:13px;font-family:'Jost',sans-serif;margin-bottom:8px;outline:none;box-sizing:border-box;">
+      <input id="lead-email" placeholder="Email Address *" style="width:100%;padding:9px 12px;border:1px solid #E5E0D8;border-radius:6px;font-size:13px;font-family:'Jost',sans-serif;margin-bottom:8px;outline:none;box-sizing:border-box;">
+      <input id="lead-suburb" placeholder="Property Suburb" style="width:100%;padding:9px 12px;border:1px solid #E5E0D8;border-radius:6px;font-size:13px;font-family:'Jost',sans-serif;margin-bottom:12px;outline:none;box-sizing:border-box;">
+      <button onclick="submitLeadForm()" style="width:100%;background:#0D0D0D;color:#D4AF5A;border:none;padding:11px;border-radius:6px;font-size:13px;font-weight:600;font-family:'Jost',sans-serif;cursor:pointer;letter-spacing:0.5px;">SUBMIT ENQUIRY →</button>
+    </div>`);
 }
 
-function showInspection() {
-  addMsg('ai', "Happy to help you book an inspection! 📅\n\nLet me grab a few details so our team can reach out.\n\nWhat's your name?");
-  leadData = { type: 'Inspection Request' };
-  leadStep = 'name';
-}
+function showAppraisal() { showLeadForm('Property Appraisal'); }
+function showInspection() { showLeadForm('Inspection Request'); }
 
 // Lead capture state
 let leadStep = null;
 let leadData = {};
 
-async function sendLead() {
+async function submitLeadForm() {
+  const name = document.getElementById('lead-name')?.value.trim();
+  const phone = document.getElementById('lead-phone')?.value.trim();
+  const email = document.getElementById('lead-email')?.value.trim();
+  const suburb = document.getElementById('lead-suburb')?.value.trim();
+
+  if (!name || !phone || !email) {
+    addMsg('ai', "Please fill in your name, phone and email before submitting 😊");
+    return;
+  }
+
   try {
     await fetch('https://formspree.io/f/myklbrqr', {
       method: 'POST',
@@ -424,13 +442,13 @@ async function sendLead() {
       body: JSON.stringify({
         source: 'Rex — Prime Agents Chatbot',
         type: leadData.type,
-        name: leadData.name,
-        phone: leadData.phone,
-        suburb: leadData.suburb,
-        message: leadData.message || 'No additional details'
+        name: name,
+        phone: phone,
+        email: email,
+        suburb: suburb || 'Not specified'
       })
     });
-    addMsg('ai', `All done ${leadData.name}! 🏡\n\nOne of our agents will be in touch with you shortly.\n\nIn the meantime, feel free to browse our current listings or call us on 07 4194 1754.`);
+    addMsg('ai', `Thanks ${name}! 🏡\n\nWe've received your enquiry and one of our agents will be in touch with you shortly.\n\nYou can also reach us on 07 4194 1754 or office@primeagents.com.au.`);
   } catch(err) {
     addMsg('ai', "Thanks! Our team will be in touch shortly. You can also reach us on 07 4194 1754 🏡");
   }
@@ -439,33 +457,6 @@ async function sendLead() {
 }
 
 function handleLeadFlow(text) {
-  if (leadStep === 'name') {
-    leadData.name = text;
-    addMsg('ai', `Thanks ${text}! 😊\n\nWhat's the best phone number to reach you?`);
-    leadStep = 'phone';
-    return true;
-  }
-  if (leadStep === 'phone') {
-    leadData.phone = text;
-    addMsg('ai', "Perfect! 📞\n\nAnd which suburb is the property in?");
-    leadStep = 'suburb';
-    return true;
-  }
-  if (leadStep === 'suburb') {
-    leadData.suburb = text;
-    if (leadData.type === 'Property Appraisal') {
-      addMsg('ai', "Almost done! Any other details you'd like our team to know? (Or just say 'none')");
-      leadStep = 'message';
-    } else {
-      sendLead();
-    }
-    return true;
-  }
-  if (leadStep === 'message') {
-    leadData.message = text === 'none' ? '' : text;
-    sendLead();
-    return true;
-  }
   return false;
 }
 
